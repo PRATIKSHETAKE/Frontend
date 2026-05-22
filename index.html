@@ -1,160 +1,3 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Electricity Bill Extractor</title>
-
-    <!-- Bootstrap -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-
-    <!-- Font -->
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
-
-    <style>
-        body {
-            font-family: 'Poppins', sans-serif;
-            background: linear-gradient(135deg, #0f172a, #020617);
-            min-height: 100vh;
-            color: #e2e8f0;
-        }
-
-        .header-title {
-            font-weight: 600;
-            color: #f1f5f9;
-        }
-
-        .subtitle {
-            color: #94a3b8;
-            font-size: 14px;
-        }
-
-        .main-card {
-            border-radius: 20px;
-            background: rgba(15, 23, 42, 0.6);
-            backdrop-filter: blur(14px);
-            border: 1px solid rgba(148, 163, 184, 0.1);
-        }
-
-        .upload-box {
-            border: 2px dashed rgba(148, 163, 184, 0.3);
-            border-radius: 14px;
-            padding: 18px;
-            background: rgba(15, 23, 42, 0.5);
-        }
-
-        .upload-box:hover {
-            border-color: #6366f1;
-            background: rgba(99, 102, 241, 0.08);
-        }
-
-        .form-control {
-            background-color: rgba(30, 41, 59, 0.7);
-            border: 1px solid rgba(148, 163, 184, 0.2);
-            color: #e2e8f0;
-        }
-
-        .form-control::file-selector-button {
-            background: #6366f1;
-            color: white;
-            border: none;
-            border-radius: 8px;
-            padding: 8px 12px;
-        }
-
-        .btn-custom {
-            background: linear-gradient(135deg, #6366f1, #22d3ee);
-            border: none;
-            color: white;
-            padding: 12px;
-            border-radius: 12px;
-            font-weight: 500;
-        }
-
-        .btn-custom:hover {
-            box-shadow: 0 0 15px rgba(99, 102, 241, 0.5);
-            color: white;
-        }
-
-        .btn-custom:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-        .result-card {
-            background: rgba(30, 41, 59, 0.7);
-            border-radius: 14px;
-            border: 1px solid rgba(148, 163, 184, 0.1);
-        }
-
-        .key {
-            color: #cbd5f5;
-        }
-
-        .value {
-            color: #22d3ee;
-        }
-
-        .success {
-            color: #22c55e;
-            font-weight: 500;
-        }
-
-        .failed {
-            color: #ef4444;
-            font-weight: 500;
-        }
-
-        .warning-text {
-            color: #facc15;
-            font-weight: 500;
-        }
-
-        .table-dark {
-            --bs-table-bg: transparent;
-            --bs-table-hover-bg: rgba(99,102,241,0.1);
-        }
-
-        .small-note {
-            color: #94a3b8;
-            font-size: 13px;
-        }
-    </style>
-</head>
-
-<body>
-
-<div class="container mt-5 mb-5">
-
-    <!-- HEADER -->
-    <div class="text-center mb-4">
-        <h2 class="header-title">⚡ Electricity Bill Extractor</h2>
-        <p class="subtitle">Upload bills and extract structured data instantly</p>
-    </div>
-
-    <!-- UPLOAD -->
-    <div class="card main-card p-4 shadow-sm">
-
-        <div class="mb-3 upload-box">
-            <label class="form-label">📄 Upload Bill(s)</label>
-            <input type="file" class="form-control" id="fileInput" multiple accept=".png,.jpg,.jpeg,.pdf,.heic">
-        </div>
-
-        <div class="mb-3 upload-box">
-            <label class="form-label">📁 OR Select Folder</label>
-            <input type="file" class="form-control" id="folderInput" multiple webkitdirectory directory>
-            <div class="small-note mt-2">Folder upload works best in Chrome/Edge.</div>
-        </div>
-
-        <button id="extractBtn" class="btn btn-custom w-100" onclick="upload()">
-            🚀 Extract Data
-        </button>
-    </div>
-
-    <!-- RESULTS -->
-    <div id="resultBox" class="mt-4"></div>
-
-</div>
-
 <script>
 const BASE_URL = "https://bill-extractor-ve47.onrender.com";
 
@@ -229,18 +72,6 @@ async function upload() {
 }
 
 
-function downloadCSV() {
-    const url = `${BASE_URL}/download-csv`;
-
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "all_bills.csv";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-}
-
-
 async function checkCSVExistsAndDownload() {
     try {
         const response = await fetch(`${BASE_URL}/download-csv`, {
@@ -271,7 +102,108 @@ async function checkCSVExistsAndDownload() {
 }
 
 
+function getNestedValue(data, path) {
+    let current = data;
+
+    for (let key of path) {
+        if (current && typeof current === "object" && key in current) {
+            current = current[key];
+        } else {
+            return null;
+        }
+    }
+
+    return current;
+}
+
+
+function firstAvailable(data, possiblePaths) {
+    for (let path of possiblePaths) {
+        const value = getNestedValue(data, path);
+
+        if (
+            value !== null &&
+            value !== undefined &&
+            value !== "" &&
+            !(Array.isArray(value) && value.length === 0)
+        ) {
+            return value;
+        }
+    }
+
+    return "-";
+}
+
+
+function normalizeBillData(data) {
+    data = data || {};
+
+    return {
+        consumer_id: firstAvailable(data, [
+            ["customer_details", "consumer_id"],
+            ["consumer_id"],
+            ["bill_details", "consumer_id"],
+            ["extra_fields", "consumer_id"]
+        ]),
+
+        consumer_name: firstAvailable(data, [
+            ["customer_details", "customer_name"],
+            ["customer_details", "consumer_name"],
+            ["consumer_name"],
+            ["customer_name"],
+            ["name"],
+            ["extra_fields", "customer_name"],
+            ["extra_fields", "consumer_name"]
+        ]),
+
+        billing_date: firstAvailable(data, [
+            ["bill_details", "bill_date"],
+            ["bill_details", "billing_date"],
+            ["billing_date"],
+            ["bill_date"],
+            ["extra_fields", "bill_date"],
+            ["extra_fields", "billing_date"]
+        ]),
+
+        units: firstAvailable(data, [
+            ["reading_details", "total_units"],
+            ["reading_details", "units_consumed"],
+            ["reading_details", "adjusted_units"],
+            ["units"],
+            ["units_consumed"],
+            ["total_units"],
+            ["extra_fields", "units_consumed"],
+            ["extra_fields", "total_units"]
+        ]),
+
+        amount: firstAvailable(data, [
+            ["bill_details", "total_amount"],
+            ["bill_details", "amount_before_due_date"],
+            ["bill_details", "bill_amount"],
+            ["amount"],
+            ["total_amount"],
+            ["extra_fields", "total_amount"],
+            ["extra_fields", "bill_amount"]
+        ]),
+
+        due_date: firstAvailable(data, [
+            ["bill_details", "due_date"],
+            ["due_date"],
+            ["extra_fields", "due_date"]
+        ])
+    };
+}
+
+
 function formatResult(response) {
+    if (!response || !response.results) {
+        return `
+            <div class="result-card p-3 failed">
+                ❌ Invalid response received from backend.
+            </div>
+        `;
+    }
+
     let successCount = response.results.filter(item => item.status === "success").length;
     let failedCount = response.results.filter(item => item.status === "failed").length;
 
@@ -282,13 +214,13 @@ function formatResult(response) {
             <div class="d-flex justify-content-between">
                 <span class="key">Status</span>
                 <span class="${response.status === 'completed' ? 'success' : 'failed'}">
-                    ${response.status}
+                    ${response.status || "-"}
                 </span>
             </div>
 
             <div class="d-flex justify-content-between">
                 <span class="key">Total Files</span>
-                <span class="value">${response.total_files}</span>
+                <span class="value">${response.total_files || 0}</span>
             </div>
 
             <div class="d-flex justify-content-between">
@@ -308,7 +240,7 @@ function formatResult(response) {
             </div>
 
             <div class="small-note text-center mt-2">
-                CSV is generated only after at least one bill is successfully extracted.
+                CSV columns: file_name, consumer_id, consumer_name, billing_date, units, amount, due_date
             </div>
         </div>
 
@@ -320,10 +252,10 @@ function formatResult(response) {
                     <thead>
                         <tr>
                             <th>#</th>
-                            <th>File</th>
+                            <th>File Name</th>
                             <th>Status</th>
                             <th>Consumer ID</th>
-                            <th>Name</th>
+                            <th>Consumer Name</th>
                             <th>Billing Date</th>
                             <th>Units</th>
                             <th>Amount</th>
@@ -335,7 +267,7 @@ function formatResult(response) {
     `;
 
     response.results.forEach((item, i) => {
-        const d = item.data || {};
+        const d = normalizeBillData(item.data || {});
 
         let errorMessage = "-";
 
@@ -352,14 +284,14 @@ function formatResult(response) {
                 <td>${i + 1}</td>
                 <td>${item.file || "-"}</td>
                 <td class="${item.status === 'success' ? 'success' : 'failed'}">
-                    ${item.status}
+                    ${item.status || "-"}
                 </td>
-                <td>${d.consumer_id || "-"}</td>
-                <td>${d.name || "-"}</td>
-                <td>${d.billing_date || "-"}</td>
-                <td>${d.units || "-"}</td>
-                <td>${d.amount || "-"}</td>
-                <td>${d.due_date || "-"}</td>
+                <td>${d.consumer_id}</td>
+                <td>${d.consumer_name}</td>
+                <td>${d.billing_date}</td>
+                <td>${d.units}</td>
+                <td>${d.amount}</td>
+                <td>${d.due_date}</td>
                 <td class="${item.status === 'failed' ? 'failed' : ''}">
                     ${errorMessage}
                 </td>
@@ -377,6 +309,3 @@ function formatResult(response) {
     return html;
 }
 </script>
-
-</body>
-</html>
